@@ -1,0 +1,73 @@
+##demo jsx and js  code
+function App() {
+  const [count, setCount] = useState(0); // count + setCount in JS memory(js code)
+  const handleClick = () => setCount(count + 1); // function in JS memory(js code)
+
+  return <button onClick={handleClick}>{count}</button>;(jsx code)
+}
+
+
+#####how to render in browser
+1.Babel compile convert jsx syntax to JS object
+  React.createElement("button", { onClick: handleClick }, count);
+
+
+2.then store all variables,function and Virtual Dom(jsx syntax->JS object) in JS heap memory
+ Heap:
+ ├─ count → 0
+ ├─ setCount → function
+ ├─ handleClick → function (closure remembers count)
+ └─ Virtual DOM objects:
+      {
+        type: "div",
+        props: {
+          children: [
+            { type: "h1", props: { children: count } },
+            { type: "button", props: { onClick: handleClick, children: "Increase" } }
+          ]
+        }
+      }
+*** Virtual DOM objects a just function ar reference thake(aikhane handleClick)
+
+
+
+3.Virtual DOM objects create Real DOM in browser memory(pure HTML +CSS code)(ai code a CSS nei)
+<div>
+  <h1>0</h1>
+  <button>Increase</button>
+</div>
+***event listener attach in <button> node
+
+
+
+
+4.interact real DOM(browser memory) with function(JS memory)
+  ->User clicks button
+  ->Browser internally calls the event listener → JS function handleClick triggered
+  ->Function executes in JS memory:
+    setCount(count + 1); // updates state in heap
+  ->React notices state change → updates Virtual DOM → diffs → patches Real DOM
+  ->Browser UI automatically updates
+
+
+**jsx kono language nah ata just user friendly syntax
+** pure HTML,CSS,JS use kore frontend toiri korle React/JSX/V-DOM ar kono concept ashe nah...Browser directly HTML,CSS pore Real DOM create kore 
+**jsx convertor(Babel compile) sudu react ei ace,,jsx react ar jonno design kora
+
+***CSS soho coder Virtual DOM
+{
+  type: "div",
+  props: {
+    className: "container",
+    children: [
+      { type: "h1", props: { className: "title", children: `Counter: ${count}` } },
+      { type: "button", props: { className: "btn", onClick: handleClick, children: "Increase" } }
+    ]
+  }
+}
+
+**Real DOM(pure HTML+CSS)
+<div class="container">
+  <h1 class="title">Counter: 0</h1>
+  <button class="btn">Increase</button>
+</div>
