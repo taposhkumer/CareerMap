@@ -5,10 +5,11 @@ import 'dotenv/config';
 import connectDB from './config/mongodb.js';
 import authRouter from './routes/authRoutes.js';
 import userRouter from "./routes/userroutes.js";
+import postRouter from "./routes/postsRoutes.js";
 import axios from "axios"; // for Hugging Face API
 
 const app = express();
-const port = process.env.PORT || 4000;
+const port = process.env.PORT || 5000;
 
 // ✅ Connect to MongoDB
 connectDB();
@@ -37,5 +38,6 @@ app.get('/', (req, res) => res.send("API Working fine"));
 // ✅ Existing routes
 app.use('/api/auth', authRouter);
 app.use('/api/user', userRouter);
+app.use('/api/posts', postRouter);
 // ✅ Start server
 app.listen(port, () => console.log(`🚀 Server started on PORT: ${port}`));
