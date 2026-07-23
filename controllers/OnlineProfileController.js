@@ -188,27 +188,91 @@ Be helpful, clear, and motivational.
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
 
-    // Correct endpoint for Ollama streaming
-    const aiStream = await fetch("http://localhost:11434/api/generate", {
+    const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+      },
       body: JSON.stringify({
-        model: "llama3.2:3b",
-        prompt,
-        stream: true
+        model: process.env.GROQ_MODEL || "llama-3.1-8b-instant",
+        messages: [{ role: "user", content: prompt }],
+        stream: true,
+        max_tokens: 500,
       }),
     });
 
-    // Works because node-fetch supports .on() like your ChatController
-    aiStream.body.on("data", (chunk) => {
-      res.write(`data: ${chunk.toString()}\n\n`);
-    });
+    if (!groqResponse.ok) {
+      const errorText = await groqResponse.text();
+      console.error("Groq AI Suggestion Error:", errorText);
+      return res.status(502).json({ error: "Failed to get AI suggestions from Groq" });
+    }
 
-    aiStream.body.on("end", () => {
+    const body = groqResponse.body;
+    if (!body || typeof body[Symbol.asyncIterator] !== "function") {
+      return res.status(502).json({ error: "No stream available from Groq" });
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    try {
+      for await (const chunk of body) {
+        buffer += decoder.decode(chunk, { stream: true });
+        const parts = buffer.split("\n");
+        buffer = parts.pop() || "";
+
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith("data:")) continue;
+
+          const dataStr = line.replace(/^data:\s*/, "").trim();
+          if (dataStr === "[DONE]") continue;
+
+          try {
+            const payload = JSON.parse(dataStr);
+            const deltaContent = payload.choices?.[0]?.delta?.content || "";
+            if (deltaContent) {
+              res.write(`data: ${JSON.stringify({ response: deltaContent })}\n\n`);
+            }
+          } catch (err) {
+            console.error("Error parsing Groq stream:", err);
+          }
+        }
+      }
+
+      if (buffer.trim()) {
+        const line = buffer.trim();
+        if (line.startsWith("data:")) {
+          const dataStr = line.replace(/^data:\s*/, "").trim();
+          if (dataStr !== "[DONE]") {
+            try {
+              const payload = JSON.parse(dataStr);
+              const deltaContent = payload.choices?.[0]?.delta?.content || "";
+              if (deltaContent) {
+                res.write(`data: ${JSON.stringify({ response: deltaContent })}\n\n`);
+              }
+            } catch (err) {
+              console.error("Error parsing final Groq stream chunk:", err);
+            }
+          }
+        }
+      }
+
       res.write("event: end\ndata: [DONE]\n\n");
       res.end();
-    });
+    } catch (error) {
+      console.error("Groq stream error:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Stream error from Groq" });
+      } else {
+        res.end();
+      }
+    }
+
 
   } catch (err) {
     console.error("AI Suggestion Error:", err);
