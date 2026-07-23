@@ -1,5 +1,5 @@
-import { useState } from "react";
-import axios from "axios";
+import { useState, useRef, useEffect } from "react";
+import { API_BASE_URL } from "../config/api";
 
 export default function Chatbot() {
   const [messages, setMessages] = useState([
@@ -7,6 +7,12 @@ export default function Chatbot() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  // Scroll to bottom whenever messages update
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const handleSend = async () => {
     if (!input.trim()) return;
@@ -17,12 +23,45 @@ export default function Chatbot() {
     setLoading(true);
 
     try {
-      const response = await axios.post("http://localhost:4000/api/chat", {
-        message: input,
-        history: messages
+      const response = await fetch(`${API_BASE_URL}/api/chat/AI`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: input })
       });
 
-      setMessages(prev => [...prev, { sender: "bot", text: response.data.text }]);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let botMessage = { sender: "bot", text: "" };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        chunk.split("\n").forEach(line => {
+          if (line.startsWith("data: ")) {
+            const dataStr = line.replace("data: ", "").trim();
+            if (dataStr === "[DONE]") return;
+            try {
+              const dataObj = JSON.parse(dataStr);
+              if (dataObj.response) {
+                botMessage.text += dataObj.response;
+                setMessages(prev => {
+                  const newMessages = [...prev];
+                  // Update last bot message or append new
+                  if (newMessages[newMessages.length - 1].sender === "bot" && newMessages[newMessages.length - 1].text.startsWith(botMessage.text.slice(0, 5))) {
+                    newMessages[newMessages.length - 1].text = botMessage.text;
+                  } else {
+                    newMessages.push({ ...botMessage });
+                  }
+                  return newMessages;
+                });
+              }
+            } catch (e) { console.error(e); }
+          }
+        });
+      }
+
     } catch (error) {
       console.error(error);
       setMessages(prev => [
@@ -57,12 +96,12 @@ export default function Chatbot() {
             {msg.text}
           </div>
         ))}
-
         {loading && (
           <div className="px-4 py-2 rounded-lg max-w-[80%] bg-green-100 text-green-900 self-start animate-pulse">
             Typing...
           </div>
         )}
+        <div ref={messagesEndRef}></div>
       </div>
 
       <div className="flex border-t p-2 rounded-b-2xl">

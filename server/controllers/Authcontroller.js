@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import userModel from '../models/userModels.js';
 import transporter  from '../config/nodemailer.js';
+
 export const register = async (req,res)=>{
 
     const{name,email,password}=req.body;
@@ -73,6 +74,7 @@ export const login =async (req,res)=>{
         res.json({success:false,message:error.message})
     }
 }
+
 
 export const logout =async (req,res)=>{
     try {
@@ -239,3 +241,5 @@ export const verifyResetOtp = async (req, res) => {
     
   }
 };
+
+

@@ -10,18 +10,17 @@ export const AppContextProvider = ({ children }) => {
 
   const [isLoggedin, setIsLoggedin] = useState(false);
   const [userData, setUserData] = useState(null); // null initially
-  const getAuthState =async()=>{
+  const getAuthState = async () => {
     try {
-        const {data}= await axios.get(backendurl+'/api/auth/is-auth')
-        if(data.success){
-          setIsLoggedin(true)
-          getUserData()
-        }
-
+      const { data } = await axios.post(`${backendurl}/api/auth/is-auth`);
+      if (data.success) {
+        setIsLoggedin(true);
+        getUserData();
+      }
     } catch (error) {
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message || "Failed to verify auth state");
     }
-  }
+  };
 
 
   const getUserData = async () => {
